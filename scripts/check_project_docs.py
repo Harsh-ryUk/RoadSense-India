@@ -9,8 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ('README.md', 'docs/PROJECT_SUMMARY.md', 'docs/DRIVABLE_TRAINING.md',
         'docs/INDEPENDENT_ROAD_TEST.md', 'docs/ROAD_ANNOTATION_STUDIO.md',
         'docs/VALIDATION_ROADMAP.md', 'docs/MODEL_CARD.md', 'docs/ACCURACY_EVALUATION.md',
-        'docs/COLAB.md', 'benchmarks/idd_lite_finetuned_20261004/README.md',
-        'benchmarks/idd_lite_cpu_20261001/README.md', 'benchmarks/colab_t4_video_20261001/README.md')
+        'docs/COLAB.md', 'docs/FINETUNED_MODEL.md', 'benchmarks/idd_lite_finetuned_20261004/README.md',
+        'benchmarks/idd_lite_cpu_20261001/README.md', 'benchmarks/colab_t4_video_20261001/README.md',
+        'benchmarks/cmird_pothole_20261206/README.md', 'assets/demo/README.md')
 
 
 def check():

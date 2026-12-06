@@ -1,22 +1,49 @@
 # RoadSense India
 
-### Road-scene perception, Indian-road fine-tuning and measured pipeline optimization
+### A computer-vision workbench for Indian road scenes
 
-A personal computer-vision engineering project combining **YOLOv8 road-user detection,
-SegFormer drivable-area segmentation, multi-object tracking and simulation rules**.
-The focus is not just running models: it is separating data splits, measuring complete
-workloads, finding bottlenecks and preserving evidence that can be checked.
+A personal computer-vision project combining **road-user detection, drivable-area
+segmentation, multi-object tracking and simulation rules**. RoadSense India brings
+these components together in a local video workbench, with reproducible experiments
+that measure accuracy, profile performance and expose failure cases.
 
 [![Tests](https://github.com/Harsh-ryUk/RoadSense-India/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh-ryUk/RoadSense-India/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Harsh-ryUk/RoadSense-India/blob/main/notebooks/colab_drivable_training.ipynb)
 
 [Accuracy evidence](benchmarks/idd_lite_finetuned_20261004/README.md) ·
 [T4 video benchmark](benchmarks/colab_t4_video_20261001/README.md) ·
+[Pothole experiment](benchmarks/cmird_pothole_20261206/README.md) ·
 [Project summary](docs/PROJECT_SUMMARY.md) · [Model card](docs/MODEL_CARD.md)
 
 > Research and simulation prototype—not a vehicle-control product. Accuracy below is
 > binary drivable-area segmentation. The video timing experiment uses an earlier
 > checkpoint; it is not the fine-tuned model's measured end-to-end performance.
+
+## See it in action
+
+![Recorded RoadSense output on a Jodhpur road scene](assets/demo/preview.jpg)
+
+The bundled 10-second [recorded preview](assets/demo/jodhpur-recorded.mp4) shows
+project output over an [IDS-JODHA](https://shaaashvat.github.io/ids-jodha/)
+road scene: green is the predicted drivable region, boxes are detections/tracks,
+and the action is a **simulation output**. This is playback of a previously
+processed clip, not live inference or an accuracy measurement.
+
+To view the input and output side by side, run from the repository root:
+
+```bash
+python3 scripts/serve_dashboard.py
+```
+
+Open **http://127.0.0.1:8877/** and select **Play demo**. Recorded playback uses
+only Python's standard library; it does not require the private checkpoint or
+model downloads. The server runs locally until you stop it with `Ctrl+C`.
+
+To run actual inference, install the dependencies below, select **Run pipeline**
+and choose **Process demo** or upload a video. By default this uses publicly
+downloadable pretrained YOLOv8n and ADE20K SegFormer weights, not the private
+IDD Lite fine-tuned checkpoint; first use requires model downloads. Current-run
+telemetry is reported separately from saved research results. [Demo guide](docs/DASHBOARD.md)
 
 ## Results at a glance
 
@@ -28,6 +55,12 @@ workloads, finding bottlenecks and preserving evidence that can be checked.
 | T4 moving-video optimization | **6.95 → 11.05 FPS (+59.1%)** | 1,782 measured frames per revision; decode and rendering included |
 | Same paired video workload | **207.14 → 132.35 ms p95 latency (−36.1%)** | Three replays, no frame skipping or network-resolution reduction |
 | Fine-tuning completion | **50 epochs; selected epoch 36** | Selection on 190 internal development images, not official validation |
+
+The separate experimental pothole detector is not reliable yet: on 192 previously
+inspected CMIRD frames, the latest candidate matched **3 of 104 labeled boxes**
+at IoU 0.5 versus 2 before, while unmatched predictions rose **71 → 142**. These
+are correlated frame-level counts, not independent potholes, and unmatched boxes
+are not all confirmed false alarms. [Results and limitations](benchmarks/cmird_pothole_20261206/README.md).
 
 ### Drivable-area accuracy
 
@@ -99,9 +132,19 @@ appearance encoder. OWLv2 is optional supplemental display, not fused into decis
 Road-mask boundaries are not treated as lane-marking steering targets. An unknown
 road mask suppresses default cruise in the simulation rules.
 
+## Open the demo dashboard
+
+```bash
+python scripts/serve_dashboard.py
+```
+
+Open **http://127.0.0.1:8877/** to upload a road clip and inspect actual pipeline outputs, matching before/after frames, stage timings and simulation actions. Optional local recordings provide instant muted playback; new inference runs export auditable JSON reports. Published validation scores are kept separate from current-run telemetry. This is a loopback-only presentation app, not a public hosting service or a real-time driving guarantee.
+
+[Dashboard setup, checkpoint options and presentation guide](docs/DASHBOARD.md)
+
 ## Run a video
 
-Python 3.10–3.11 is the CI target. The saved GPU experiments used Python 3.13.15;
+Python 3.10–3.11 is the CI target. The historical T4 experiments used Python 3.13.15;
 actual package versions are preserved in each report. Weights download on first use.
 
 ~~~bash
@@ -115,9 +158,32 @@ python -m src.adas_pipeline_l4 --config configs/cpu.yaml --source video.mp4 --de
 
 For a GPU/video-quality run, use `configs/dashcam_quality.yaml` and `--device cuda:0`.
 Its ROI was configured for the portrait demo; adjust it for a different camera.
-These default profiles use pretrained weights. To use the privately retained
-fine-tuned checkpoint, configure `segmentation.model_name` to its `best` directory
-and `segmentation.road_class_ids: [1]`. Do not assume the recorded video FPS carries over.
+These default profiles use pretrained weights. Do not assume the recorded video
+FPS carries over to the fine-tuned model.
+
+### Run the IDD Lite fine-tuned model
+
+The selected checkpoint is retained privately; cloning this repository does not
+download it. With the original exported `best/` directory available, run from
+the repository root in the environment installed above:
+
+~~~bash
+# Verify all three files against the published experiment and install a local copy.
+python scripts/setup_finetuned_model.py --checkpoint runs/drivable_run_stable_20261004/best
+
+# Check the installation and exercise real models on a generated frame.
+python scripts/setup_finetuned_model.py --check --smoke-test
+
+# Process your video with the binary fine-tuned model, not the ADE20K model.
+python -m src.adas_pipeline_l4 --config configs/idd_finetuned.yaml --source video.mp4 --device cpu --headless --output runs/idd_finetuned_result.mp4
+~~~
+
+The profile uses **road class 1, 512×512 input and the full frame**, with OWLv2
+disabled. Missing or changed checkpoint files fail before model initialization;
+there is no pretrained fallback. Use `--device cuda:0` for a CUDA machine.
+The smoke test checks execution, not accuracy or throughput.
+
+[Full setup, checkpoint location, evaluation and troubleshooting](docs/FINETUNED_MODEL.md)
 
 ## Reproduce an experiment
 
@@ -151,13 +217,13 @@ historical measured code even when later evaluation tooling changes.
 | Runtime engineering | Measured M1/T4 sample profiles and paired T4 moving-video optimization |
 | Independent dashcam generalization | 40 frames from two new sessions prepared; human masks/review and scores pending |
 | Painted lane markings | No integrated, independently validated dedicated model |
-| Pothole / road-damage detection | Surface-contrast candidates only; no measured pothole AP or precision/recall |
+| Pothole / road-damage detection | Experimental fine-tuned detector; very low recall and many unmatched predictions on the inspected CMIRD frame group |
 | Road-user tracking | Implemented association; no measured MOTA/IDF1 on annotated tracks |
 | Vehicle actuation / closed-loop safety | Not demonstrated; rule outputs are for research/simulation |
 
-This milestone is a portfolio project with measured segmentation and optimization
-results—not an industry-certified ADAS stack. No further training or new-road
-accuracy is claimed in this release. Legacy `L4` names are retained for compatibility,
+This portfolio project has measured segmentation and optimization results; it is
+not an industry-certified ADAS stack. The pothole experiment is exploratory, and
+independent new-road accuracy remains unestablished. Legacy `L4` names are retained for compatibility,
 not as evidence of Level 4 autonomy.
 
 ## Explore the evidence
@@ -177,7 +243,9 @@ not as evidence of Level 4 autonomy.
 Pretrained models: [Ultralytics YOLO](https://github.com/ultralytics/ultralytics),
 [NVIDIA SegFormer-B0](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512),
 and [Google OWLv2](https://huggingface.co/google/owlv2-base-patch16-ensemble).
-Indian-road labels: [IDD / AutoNUE](https://idd.insaan.iiit.ac.in/).
-Dataset images, masks and trained weights are not redistributed in this update.
+Indian-road labels: [IDD / AutoNUE](https://idd.insaan.iiit.ac.in/) and
+[CMIRD](https://www.kaggle.com/datasets/ammanaveen/custom-multitask-indian-road-dataset-cmird).
+The bundled sample is derived from [IDS-JODHA](assets/demo/README.md); training
+datasets, masks and fine-tuned weights are not included.
 Historical sample previews use Ultralytics' bundled `bus.jpg`, not Indian footage.
 Model, dependency and dataset licences remain their own.

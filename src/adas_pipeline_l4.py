@@ -39,6 +39,7 @@ from src.decision.control_output import DecisionOutput, VehicleControl
 from src.traffic_control.signal_classifier import TrafficSignalClassifier
 from src.evaluation.metrics import LatencyProfile, SystemProfiler
 from src.utils.runtime import resolve_device, validate_config
+from src.utils.checkpoint import resolve_local_checkpoint_config
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,9 @@ class ADASPipelineL4:
             frame_roi=seg_cfg.get("frame_roi"),
             roi_top_fraction=seg_cfg.get("roi_top_fraction", 0.45),
             min_road_coverage=seg_cfg.get("min_road_coverage", 0.02),
+            jodhpur_windshield=seg_cfg.get("jodhpur_windshield", False),
+            keep_bottom_components=seg_cfg.get("keep_bottom_components", False),
+            local_files_only=seg_cfg.get("local_files_only", False),
         )
 
         # ─── Traffic Signal ───
@@ -173,7 +177,7 @@ class ADASPipelineL4:
         """Load YAML config or return defaults."""
         if path:
             with open(path, "r") as f:
-                return validate_config(yaml.safe_load(f))
+                return resolve_local_checkpoint_config(validate_config(yaml.safe_load(f)), path)
         return {}
 
     def process_frame(

@@ -136,3 +136,20 @@ def test_surface_persistence_requires_positive_integer():
 def test_quality_config_invalid_values_fail_early(config):
     with pytest.raises(ValueError):
         validate_config(config)
+
+
+def test_foreground_road_split_by_obstacle_keeps_substantial_bottom_components():
+    logits = torch.zeros(1, 7, 100, 100)
+    road = logits[0, 6]
+    road[55:, :30] = 10
+    road[55:, 47:90] = 10
+    road[62:80, 35:41] = 10  # detached from the bottom
+    road[96:, 98:] = 10     # small speck at the bottom
+    detector = stub_segmentation(logits)
+    frame = np.zeros((100, 100, 3), np.uint8)
+    original = detector.detect(frame)['lane_mask']
+    assert original[90, 10] == 0 and original[90, 65] == 255
+    detector.keep_bottom_components = True
+    current = detector.detect(frame)['lane_mask']
+    assert current[90, 10] == current[90, 65] == 255
+    assert current[90, 38] == current[70, 38] == current[98, 99] == 0
