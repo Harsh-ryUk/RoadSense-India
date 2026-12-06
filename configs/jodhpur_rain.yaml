@@ -1,0 +1,35 @@
+# Epoch-36 IDD Lite checkpoint. Install with scripts/setup_finetuned_model.py.
+# Local checkpoint paths in this profile are relative to this YAML file.
+system:
+  name: RoadSense-India
+  device: cpu
+detection:
+  model_path: yolov8n.pt
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  input_size: [640, 640]
+zero_shot:
+  enabled: false
+segmentation:
+  model_name: ../runs/models/idd-lite-segformer-b0
+  local_files_only: true
+  checkpoint_sha256:
+    config.json: 384c9a650653cf96f8db3cec9cd1d3d4539772d2820a6af48c2bb123e3ef005e
+    model.safetensors: 1cf44872753e3231540324da9871d598d0687b0be43d2126026e560cbb3061d1
+    preprocessor_config.json: 6073ac6a37530ed2a19443d6a748f5579887b3ae48f6730073954b0b38cf3fd6
+  input_size: [512, 512]
+  road_class_ids: [1]
+  # Clip-specific full-view inference with supplemental wet-road evidence and
+  # image-based exclusion of the dashboard rim as the camera tilts.
+  frame_roi: [0, 0, 1, 1]
+  jodhpur_windshield: true
+  roi_top_fraction: 0
+  min_road_coverage: 0.02
+  keep_bottom_components: true
+tracking:
+  max_age: 30
+  min_hits: 3
+  iou_threshold: 0.3
+anomaly:
+  wrong_side_enabled: false
+  surface_min_frames: 3

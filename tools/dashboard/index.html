@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="RoadSense India road-perception workbench: inspect recorded video and run detection, segmentation and tracking locally.">
+  <title>RoadSense India · Perception workbench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to workbench</a>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="RoadSense India home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 27 12 5M25 27 20 5M16 5v5m0 6v5m0 4v2"/></svg><span>RoadSense<span class="brand-country"> / INDIA</span></span></a>
+    <a class="repo-link" href="https://github.com/Harsh-ryUk/RoadSense-India" target="_blank" rel="noopener noreferrer">Source code ↗</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div><h1>Road perception,<br>frame by frame.</h1><p>From road footage to detected objects, drivable regions, tracking IDs and simulation alerts. Inspect the whole pipeline in one place.</p></div>
+      <div class="session"><span class="status-pill" id="connection">Connecting</span><span id="model-label">Loading model configuration</span><span class="subtle">Local workbench · uploads stay on this machine</span></div>
+    </section>
+    <section id="workbench" aria-label="Video workbench">
+      <div class="toolbar">
+        <div class="mode-group" role="group" aria-label="Workbench mode"><button id="recorded-mode" aria-pressed="true">Recorded demo</button><button id="process-mode" aria-pressed="false">Run pipeline</button></div>
+        <span id="mode-description" class="subtle">Previously processed footage · no live inference</span>
+      </div>
+      <div id="processing-controls" class="processing-controls" hidden>
+        <div class="upload-field"><label for="video-file">Your road video</label><input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-msvideo"><span id="file-help" class="subtle">MP4 recommended · up to 128 MB · max 1920×1080</span></div>
+        <div class="limit-field"><label for="frame-limit">Run length</label><select id="frame-limit"><option value="30">30 frames</option><option value="120">120 frames</option><option value="300">300 frames</option></select><span class="subtle">Consecutive frames, no skipping</span></div>
+        <div class="run-actions"><button id="run-upload" class="primary">Process upload</button><button id="run-demo">Process demo</button><button id="stop-run" disabled>Stop run</button></div>
+      </div>
+      <div class="notice" id="notice" role="status" aria-live="polite">Loading local session…</div>
+      <div class="workbench-grid">
+        <div class="viewers">
+          <figure class="video-pane"><figcaption><span>Original footage</span><span id="source-tag" class="subtle">Input</span></figcaption><div class="media-stage"><video id="source-video" muted playsinline preload="metadata" aria-label="Original road footage"></video><img id="input-frame" alt="Original frame from the current pipeline run" hidden><div id="source-empty" class="empty"><span>No demo source connected</span><p>Switch to Run pipeline and choose a video, or start the server with a local demo clip.</p></div></div></figure>
+          <figure class="video-pane"><figcaption><span>Perception output</span><span class="subtle" id="output-tag">Recorded</span></figcaption><div class="media-stage"><video id="output-video" muted playsinline preload="metadata" aria-label="Recorded annotated road footage"></video><img id="output-frame" alt="Matching frame annotated by the actual road-perception pipeline" hidden><div id="output-empty" class="empty"><span>Outputs appear here</span><p>Detections, road masks and track IDs are drawn by the pipeline—not by the dashboard.</p></div></div></figure>
+          <div id="replay-controls" class="replay-controls"><button id="play-replay" class="primary" disabled>Play demo</button><button id="restart-replay" disabled>Restart</button><label for="replay-seek">Timeline</label><input id="replay-seek" type="range" min="0" max="1000" value="0" disabled><output id="replay-clock">00:00 / —</output></div>
+          <div id="run-progress" hidden><div class="progress-label"><span id="progress-text">Awaiting run</span><span id="last-update" class="subtle">—</span></div><progress id="progress-bar" value="0" max="30" aria-label="Processed frames"></progress></div>
+          <div class="legend"><span><i class="road-key"></i>Drivable-region overlay</span><span><i class="object-key"></i>Object boxes + track IDs</span><span>Alerts are simulation rules</span></div>
+        </div>
+        <aside class="inspector" aria-label="Frame inspector">
+          <div class="inspector-heading"><h2>Frame inspector</h2><span id="frame-id" class="subtle">—</span></div>
+          <p id="telemetry-scope" class="subtle">Telemetry is unavailable for this recorded clip. Run the pipeline for current measurements.</p>
+          <dl class="live-stats"><div><dt>Run throughput</dt><dd id="live-fps">—<small>FPS</small></dd></div><div><dt>Frame wall time</dt><dd id="live-latency">—<small>ms</small></dd></div><div><dt>Objects / tracks</dt><dd id="live-counts">—</dd></div><div><dt>Road coverage</dt><dd id="live-road">—</dd></div></dl>
+          <svg id="latency-chart" viewBox="0 0 300 72" role="img" aria-label="Wall-time history for the last 60 processed frames"><path id="latency-line" d=""/></svg>
+          <div class="decision-line"><span class="subtle">Simulation action</span><strong id="decision-action">—</strong><p id="decision-reason">A rule output is not a safety clearance.</p></div>
+          <h3>Processing stages</h3><div id="stage-list" class="stage-list"></div>
+          <a id="download-report" class="download" hidden download="roadsense-run.json">Download run report ↘</a>
+        </aside>
+      </div>
+    </section>
+    <section class="explainer" aria-labelledby="pipeline-heading">
+      <div class="section-head"><h2 id="pipeline-heading">What happens to each frame</h2><p>Open a stage to see its role. Stage timings above come from actual inference when a run is active.</p></div>
+      <div class="pipeline-flow">
+        <details><summary>YOLOv8 · detect</summary><p>Find road users and traffic objects with pretrained YOLOv8n. Its boxes feed tracking. Detection accuracy on Indian roads has not been measured.</p></details>
+        <details><summary>SegFormer · segment</summary><p>Estimate the drivable region. An optional IDD Lite checkpoint uses binary class 1; otherwise the demo uses the ADE20K pretrained road class. Road boundaries are not painted lane markings.</p></details>
+        <details><summary>Kalman + IoU · track</summary><p>Associate detections between frames using motion prediction and Hungarian matching. IDs describe tracks within the run; there is no learned appearance encoder.</p></details>
+        <details><summary>Rules · interpret</summary><p>Combine tracks, road observations, signal-colour heuristics and surface-contrast candidates into simulation actions. Surface candidates are not validated pothole detections; no vehicle actuation is connected.</p></details>
+      </div>
+    </section>
+    <section class="evidence" aria-labelledby="evidence-heading">
+      <div class="section-head"><h2 id="evidence-heading">Measured evidence</h2><p>Published experiments—not numbers from the video currently playing.</p></div>
+      <div class="evidence-grid">
+        <article><div class="evidence-title"><h3>Drivable-area segmentation</h3><span class="subtle">IDD Lite · 204 validation images</span></div><div class="score-row"><div><strong id="iou-score">—</strong><span>Global pixel IoU</span></div><div><strong id="precision-score">—</strong><span>Pixel precision</span></div><div><strong id="recall-score">—</strong><span>Pixel recall</span></div></div><p>Fine-tuned SegFormer-B0 · 50 epochs · checkpoint selected on internal development data. No accuracy score is inferred from unlabelled demo footage.</p><a href="https://github.com/Harsh-ryUk/RoadSense-India/tree/main/benchmarks/idd_lite_finetuned_20261004" target="_blank" rel="noopener noreferrer">Inspect accuracy evidence ↗</a></article>
+        <article><div class="evidence-title"><h3>Full-pipeline optimization</h3><span class="subtle">Separate historical Tesla T4 workload</span></div><div class="comparison"><div><span>Baseline</span><meter id="baseline-meter" min="0" max="15" value="0" aria-label="Baseline throughput"></meter><strong id="baseline-fps">—</strong></div><div><span>Optimized</span><meter id="optimized-meter" min="0" max="15" value="0" aria-label="Optimized throughput"></meter><strong id="optimized-fps">—</strong></div></div><p id="optimization-note">Loading recorded benchmark…</p><a href="https://github.com/Harsh-ryUk/RoadSense-India/tree/main/benchmarks/colab_t4_video_20261001" target="_blank" rel="noopener noreferrer">Inspect timing evidence ↗</a></article>
+      </div>
+    </section>
+  </main>
+  <footer><span>RoadSense India / Harsh Kumar</span><span>Research &amp; simulation prototype · no vehicle control</span></footer>
+</body>
+</html>

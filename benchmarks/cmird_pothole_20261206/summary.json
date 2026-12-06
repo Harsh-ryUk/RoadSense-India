@@ -1,0 +1,95 @@
+{
+  "description": "Exploratory pothole comparison; previously inspected frame groups, no production safety claim",
+  "source_dataset": "https://www.kaggle.com/datasets/ammanaveen/custom-multitask-indian-road-dataset-cmird",
+  "source_dataset_license": "CC BY-NC-SA 4.0 as listed by Kaggle",
+  "source_archive_sha256": "0e8724b23b75322ef5c667e100027d10b9cbff87821a23ef6918c4e348978d45",
+  "training": {
+    "device": "MPS (Apple M5)",
+    "epochs": 15,
+    "input_size": 960,
+    "positive_cmird_training_images_unique": 148,
+    "positive_training_copies": 4,
+    "negative_cmird_training_images": 369,
+    "earlier_replay_images": 700,
+    "validation_group": "video_05",
+    "test_group": "video_23",
+    "selected_epoch": 15,
+    "mps_nondeterminism": "Some MPS operations reported no deterministic implementation."
+  },
+  "comparison": {
+    "confidence": 0.1,
+    "match_iou": 0.5,
+    "before": "HRP checkpoint + prior CMIRD checkpoint",
+    "after": "same HRP checkpoint + CMIRD M5 candidate",
+    "weights_sha256": [
+      "67a2b6d6f4cb99497e16fe46369f6f41dc956049451a9771395b646e062168cd",
+      "71d57a344861987de8bf38eb4a9235021cdf5192c58c953fc31ed3a906cb4083",
+      "171cbe72a394419df99b342157c1bdb314b762209706a8d325b732c906ac8f94"
+    ],
+    "cmird_test_192_frames_104_boxes": {
+      "before": {
+        "tp": 2,
+        "fp": 71,
+        "fn": 102,
+        "precision": 0.0273972602739726,
+        "recall": 0.019230769230769232,
+        "f1": 0.022598870056497175,
+        "no_label_frames_with_alert": 26
+      },
+      "after": {
+        "tp": 3,
+        "fp": 142,
+        "fn": 101,
+        "precision": 0.020689655172413793,
+        "recall": 0.028846153846153848,
+        "f1": 0.024096385542168676,
+        "no_label_frames_with_alert": 47
+      }
+    },
+    "bharat_previously_inspected_373_frames_208_boxes": {
+      "before": {
+        "tp": 9,
+        "fp": 40,
+        "fn": 199,
+        "precision": 0.1836734693877551,
+        "recall": 0.04326923076923077,
+        "f1": 0.07003891050583658,
+        "no_label_frames_with_alert": 13
+      },
+      "after": {
+        "tp": 14,
+        "fp": 60,
+        "fn": 194,
+        "precision": 0.1891891891891892,
+        "recall": 0.0673076923076923,
+        "f1": 0.09929078014184398,
+        "no_label_frames_with_alert": 21
+      }
+    },
+    "validation_only_selected_threshold": 0.075,
+    "cmird_test_with_validation_selected_threshold": {
+      "threshold": 0.075,
+      "after": {
+        "tp": 4,
+        "fp": 230,
+        "fn": 100,
+        "precision": 0.017094017094017096,
+        "recall": 0.038461538461538464,
+        "f1": 0.023668639053254437,
+        "no_label_frames_with_alert": 63
+      }
+    }
+  },
+  "local_full_reports_sha256": {
+    "cmird_evaluation_json": "797f2f883bd012f746841e4ff645c3a47d85cfb67d13e8ea071127a8fc2a5520",
+    "bharat_regression_json": "991af41872a8b15869c4bc51a981cb18119e5c5049f2635930a96907f7167ae2"
+  },
+  "limitations": [
+    "Test groups were already inspected in earlier development.",
+    "Frame boxes are correlated and are not independent physical potholes.",
+    "Dataset labels may be incomplete; unmatched predictions are not all verified false positives.",
+    "Video group IDs do not guarantee different journeys.",
+    "Full per-frame reports and weights are local and are not included in this summary.",
+    "The candidate is not the default model and is not a vehicle safety system."
+  ]
+}

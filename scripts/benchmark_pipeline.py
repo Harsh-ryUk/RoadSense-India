@@ -144,7 +144,8 @@ def run(args):
     cuda = device.startswith('cuda')
     torch.set_num_threads(args.threads)
     cv2.setNumThreads(1)
-    config = yaml.safe_load(Path(args.config).read_text())
+    from src.utils.checkpoint import resolve_local_checkpoint_config
+    config = resolve_local_checkpoint_config(yaml.safe_load(Path(args.config).read_text()), args.config)
     config['system']['device'] = device
     config['system']['profile_synchronize'] = cuda
     configure_profile(config, args.profile)

@@ -23,6 +23,7 @@ from src.evaluation.ground_truth import (
     coco_detection_metrics,
     road_summary,
 )
+from src.utils.checkpoint import resolve_local_checkpoint_config
 
 
 def load_manifest(path):
@@ -85,7 +86,8 @@ def evaluate(args):
     from src.utils.runtime import validate_config
 
     manifest = load_manifest(args.manifest)
-    config = validate_config(yaml.safe_load(Path(args.config).read_text()))
+    config = resolve_local_checkpoint_config(
+        validate_config(yaml.safe_load(Path(args.config).read_text())), args.config)
     device = benchmark_device(args.device)
     torch.set_num_threads(args.threads)
     cv2.setNumThreads(1)
@@ -96,7 +98,7 @@ def evaluate(args):
     check_evaluation_contract(manifest, args.config, segformer_name)
     local_checkpoint = local_segformer_fingerprint(segformer_name) if has_masks else None
     lane = SegFormerLaneDetector(device=device, **{key: value for key, value in seg.items() if key in
-        ('model_name', 'input_size', 'road_class_ids', 'frame_roi', 'roi_top_fraction', 'min_road_coverage')}) if has_masks else None
+        ('model_name', 'input_size', 'road_class_ids', 'frame_roi', 'roi_top_fraction', 'min_road_coverage', 'local_files_only', 'keep_bottom_components', 'jodhpur_windshield')}) if has_masks else None
     det = config.get('detection', {})
     weights = Path(det.get('model_path', 'yolov8n.pt'))
     if not weights.is_absolute() and (ROOT / weights).is_file():

@@ -9,6 +9,7 @@ from PIL import Image
 from transformers import SegformerForSemanticSegmentation, SegformerImageProcessor
 from typing import Dict, List, Tuple, Optional, Any
 from src.utils.runtime import resolve_device
+from src.lane_detection.windshield import dashboard_boundary
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,16 @@ class SegFormerLaneDetector:
         frame_roi: Optional[List[float]] = None,
         roi_top_fraction: float = 0.45,
         min_road_coverage: float = 0.02,
+        local_files_only: bool = False,
+        keep_bottom_components: bool = False,
+        jodhpur_windshield: bool = False,
     ):
         """
         Initialize the SegFormer Model.
 
         Args:
-            model_name: HuggingFace model identifier.
+            model_name: HuggingFace model identifier or local checkpoint directory.
+            local_files_only: Load checkpoint files without contacting HuggingFace.
             device: 'cuda' or 'cpu'.
             input_size: Network (width, height); resized directly from the source ROI.
             road_class_ids: Model-specific drivable labels; defaults to ADE20K road (6).
@@ -54,10 +59,13 @@ class SegFormerLaneDetector:
             raise ValueError('Invalid road ROI/coverage threshold')
         self.roi_top_fraction = roi_top_fraction
         self.min_road_coverage = min_road_coverage
+        self.keep_bottom_components = keep_bottom_components
+        self.jodhpur_windshield = jodhpur_windshield
         logger.info(f"Initializing SegFormer ({model_name}) on {self.device}...")
 
         try:
-            processor = SegformerImageProcessor.from_pretrained(model_name)
+            load_options = {'local_files_only': True} if local_files_only else {}
+            processor = SegformerImageProcessor.from_pretrained(model_name, **load_options)
             self.input_size = tuple(input_size) if input_size else (processor.size["width"], processor.size["height"])
             if len(self.input_size) != 2 or any(not isinstance(v, int) or v <= 0 for v in self.input_size):
                 raise ValueError("input_size must contain two positive integers (width, height)")
@@ -65,7 +73,7 @@ class SegFormerLaneDetector:
             # Normalisation is done on-device from 0-255 input, so fold the /255 into mean/std.
             self._mean = torch.tensor(processor.image_mean, device=self.device).view(1, 3, 1, 1) * 255
             self._std = torch.tensor(processor.image_std, device=self.device).view(1, 3, 1, 1) * 255
-            self.model = SegformerForSemanticSegmentation.from_pretrained(model_name)
+            self.model = SegformerForSemanticSegmentation.from_pretrained(model_name, **load_options)
             
             if not self.road_class_ids or any(type(i) is not int or not 0 <= i < self.model.config.num_labels for i in self.road_class_ids):
                 raise ValueError('road_class_ids must reference valid model output labels')
@@ -126,22 +134,54 @@ class SegFormerLaneDetector:
             road = torch.zeros_like(pred, dtype=torch.bool)
             for class_id in self.road_class_ids:
                 road |= pred == class_id
+            boundary = None
+            if getattr(self, 'jodhpur_windshield', False):
+                # Additional view suppresses dashboard context while the primary view
+                # retains all source pixels. Require stronger evidence for additions.
+                view_h = max(1, round(.88 * crop.shape[0]))
+                target_h = max(1, round(view_h * target[0] / crop.shape[0]))
+                detail = self.model(pixel_values=self.preprocess(crop[:view_h], condition)).logits
+                detail = torch.nn.functional.interpolate(detail, size=(target_h, target[1]),
+                                                         mode='bilinear', align_corners=False)
+                probability = detail.softmax(dim=1)[0, list(self.road_class_ids)].sum(dim=0)
+                road[:target_h] |= probability >= .8
+                boundary = dashboard_boundary(crop)
             road_small = road.to(torch.uint8).mul_(255).cpu().numpy()
 
         top = int(road_small.shape[0] * getattr(self, 'roi_top_fraction', 0.45))
         road_small[:top] = 0
         # Close small holes, but never dilate a predicted road into nearby objects.
         road_small = cv2.morphologyEx(road_small, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+        if boundary is not None:
+            small_boundary = cv2.resize(boundary[None].astype(np.float32), (road_small.shape[1], 1))
+            visible = np.arange(road_small.shape[0])[:, None] < small_boundary * road_small.shape[0] / crop.shape[0]
+            road_small[~visible] = 0
         count, labels, stats, _ = cv2.connectedComponentsWithStats(road_small)
         candidates = [i for i in range(1, count)
                       if stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] > road_small.shape[0] * 0.6]
         if candidates:
             selected = max(candidates, key=lambda i: stats[i, cv2.CC_STAT_AREA])
-            road_small = np.where(labels == selected, 255, 0).astype(np.uint8)
+            keep = np.zeros(count, dtype=np.uint8)
+            keep[selected] = 255
+            if getattr(self, 'keep_bottom_components', False):
+                # An obstacle can split foreground road. Preserve each substantial
+                # bottom-connected prediction without filling the gap between them.
+                minimum_area = self.min_road_coverage * road_small.size
+                if boundary is None:
+                    bottom = np.unique(labels[-1])
+                else:
+                    bottom = np.unique(labels[visible.sum(axis=0) - 1, np.arange(labels.shape[1])])
+                bottom = bottom[bottom != 0]
+                keep[bottom[stats[bottom, cv2.CC_STAT_AREA] >= minimum_area]] = 255
+            road_small = keep[labels]
         else:
             road_small[:] = 0
         lane_mask = np.zeros((h, w), dtype=np.uint8)
         lane_mask[y0:y1, x0:x1] = cv2.resize(road_small, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST)
+
+        if boundary is not None:
+            mask_roi = lane_mask[y0:y1, x0:x1]
+            mask_roi[np.arange(crop.shape[0])[:, None] >= boundary] = 0
 
         # Debug: Check if we see anything
         road_pixels = cv2.countNonZero(lane_mask)

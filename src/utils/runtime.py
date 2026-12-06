@@ -34,6 +34,10 @@ def validate_config(config):
         value = config.get('segmentation', {}).get(key, default)
         if type(value) not in (int, float) or not 0 <= value <= 1 or (key == 'roi_top_fraction' and value == 1):
             raise ValueError(f'Invalid segmentation.{key}')
+    if type(config.get('segmentation', {}).get('jodhpur_windshield', False)) is not bool:
+        raise ValueError('segmentation.jodhpur_windshield must be a bool')
+    if type(config.get('segmentation', {}).get('keep_bottom_components', False)) is not bool:
+        raise ValueError('segmentation.keep_bottom_components must be a bool')
     persistence = config.get('anomaly', {}).get('surface_min_frames', 3)
     if type(persistence) is not int or persistence < 1:
         raise ValueError('anomaly.surface_min_frames must be a positive integer')

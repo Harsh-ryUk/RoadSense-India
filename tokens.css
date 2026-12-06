@@ -1,0 +1,35 @@
+:root {
+  --color-paper: oklch(15% 0.012 70);
+  --color-paper-2: oklch(20% 0.012 70);
+  --color-paper-3: oklch(25% 0.012 70);
+  --color-rule: oklch(44% 0.012 70);
+  --color-muted: oklch(76% 0.012 70);
+  --color-ink: oklch(95% 0.008 70);
+  --color-accent: oklch(80% 0.14 75);
+  --color-accent-ink: oklch(18% 0.012 70);
+  --color-focus: oklch(93% 0.045 75);
+  --color-error: oklch(80% 0.12 30);
+  --color-road: oklch(80% 0.15 145);
+  --color-object: oklch(82% 0.10 240);
+  --font-display: "IBM Plex Mono", Menlo, monospace;
+  --font-body: "Avenir Next", "IBM Plex Sans", system-ui, sans-serif;
+  --space-xs: .25rem;
+  --space-sm: .5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --text-sm: .875rem;
+  --text-base: 1rem;
+  --text-md: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-display: clamp(1.75rem, 3vw, 2.75rem);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.7, 0, .84, 0);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --rule-hair: 1px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
